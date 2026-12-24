@@ -90,6 +90,17 @@ test('failure during task insert rolls back workspace, project and receipt; retr
   assert.equal((await service.confirm(A,request(ready,1))).replayed,false);
   assert.equal(store.read('A').draft,null);
 });
+test('an old receipt never reopens the wizard after ownership is reset',async()=>{
+  const base=fixture(), service=enabled(base); await service.confirm(A,request(blank));
+  for (const state of [newOwner,{ kind:'completed_owner',workspaceId:'work-other' }]) {
+    const reset=enabled({ withLockedEnrollment:(id,call)=>base.withLockedEnrollment(id,tx=>call({ ...tx,getEnrollmentState:()=>state })) });
+    assert.deepEqual(await reset.open(A),{ status:'ineligible' });
+    await rejects(reset.saveDraft(A,initialDraft(),0),'ineligible');
+    await rejects(reset.confirm(A,request(blank)),'ineligible');
+  }
+  assert.deepEqual(await service.open(A),{ status:'completed',workspaceId:'work-A' });
+  assert.equal((await service.open(B)).status,'wizard');
+});
 test('toggle excludes the starter project and tasks without losing role notes',async()=>{
   const store=fixture(), service=enabled(store); await service.confirm(A,request({ ...ready,includeStarter:false }));
   assert.equal(store.read('A').workspace.project,null); assert.equal(store.read('A').workspace.notes.length,3);

@@ -23,7 +23,8 @@ export function createOnboarding({ enabled = false, store } = {}) {
         const state = await tx.getEnrollmentState();
         const receipt = await tx.getReceipt();
         if (receipt && state?.kind === 'completed_owner' && state.workspaceId === receipt.workspaceId) return { status: outcome.completed, workspaceId: receipt.workspaceId };
-        if (!eligible(state)) return { status: outcome.ineligible };
+        // A receipt whose workspace is no longer this owner's cannot start a second setup; save and confirm refuse it too.
+        if (receipt || !eligible(state)) return { status: outcome.ineligible };
         const stored = await tx.getDraft();
         return { status: outcome.wizard, draft: restoreDraft(catalog, stored?.draft), revision: stored?.revision ?? 0 };
       });
